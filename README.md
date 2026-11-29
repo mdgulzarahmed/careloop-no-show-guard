@@ -1,93 +1,25 @@
-# CareLoop Clinics — No-Show Guard
+# CareLoop Clinics - No-Show Guard
 
 **GitHub repository:** https://github.com/mdgulzarahmed/careloop-no-show-guard
 
-## Project Overview
-
-CareLoop Clinics — No-Show Guard is a data-driven project designed to analyse appointment no-shows and follow-up notes, identify reasons behind missed appointments, and support better patient follow-up.
-
-## Project Summary
-
-### Part 1 — Data Cleaning
-1,020 raw bookings were reduced to 990 clean rows after removing 20 duplicates and 10 rows with unreadable dates or blank status. A total of 218 of 990 bookings (22.0%) were no-shows.
-
-### Part 2 — SQL Analysis
-The no-show rate rises with lead time. Bookings made further in advance show a higher no-show rate in the analysed dataset.
-
-### Part 3 — Machine Learning
-Logistic regression achieved a cross-validated ROC-AUC of 0.774. At threshold 0.35, the model flagged 49 of 198 test bookings, with precision 0.57, recall 0.57 and test ROC-AUC 0.79.
-
-### Part 4 — GenAI Analysis
-The GenAI workflow analysed follow-up notes using structured JSON responses and Pydantic validation.
-
-- 6 valid responses
-- 3 invalid responses
-- 1 skipped blank note
-- 6 of 9 expected root-cause matches
-- 18 API calls in the notebook session
-
-Some requests initially failed due to 503 server errors and 429 quota errors. Failed notes were subsequently re-run where possible without modifying or repairing model responses.
+## Summary (one finding per Part)
+1. **Part 1 - Cleaning:** 1,020 raw bookings became 990 clean rows (20 duplicates and 10 rows with an unreadable date or blank status removed); 218 of 990 bookings (22.0%) were no-shows.
+2. **Part 2 - SQL:** The no-show rate rises with lead time, from 16.2% for bookings made 1-7 days ahead to 60.5% for 31+ days; Gomti Nagar Care Point had the highest clinic rate (33.3%, but only 90 appointments).
+3. **Part 3 - ML:** Logistic regression (cross-validated ROC-AUC 0.774) flagged 49 of 198 test bookings at threshold 0.35, with precision 0.57, recall 0.57 and test ROC-AUC 0.79.
+4. **Part 4 - GenAI:** Of the first 10 call notes, [[VALID]] were valid, [[INVALID]] invalid and 1 blank (skipped); [[MATCH]] of 9 matched the expected root cause, and [[CROSSTAB_FINDING]].
 
 ## Recommendation
+CareLoop should phone the bookings its model flags on the evening before the visit and make sure every booking gets a reminder. Overall 22.0% of 990 bookings were no-shows, and the rate climbs from 16.2% for bookings made 1-7 days ahead to 60.5% for 31+ days. In the model, a reminder is associated with about 69% lower odds of a no-show (odds ratio 0.31, an association rather than proof). At threshold 0.35 the model catches 57% of no-shows on the test set (precision 0.57, ROC-AUC 0.79) with 49 calls for 198 bookings, about one booking in four, so the front desk can phone those patients the evening before. The follow-up notes are only 10 illustrative examples, but 5 of the 10 belong to appointments where no reminder was sent, which fits the model's finding that reminders matter.
 
-Clinics can use the machine-learning model to identify bookings that may need additional follow-up before the appointment. The overall no-show rate was 22.0%, and the no-show rate increased with booking lead time in the analysed data.
-
-The logistic regression model provides an interpretable approach for flagging bookings for follow-up. The results are exploratory and should be evaluated further before deployment in a real clinic environment.
-
-## Model Selection
-
-Logistic regression was selected based on its cross-validated ROC-AUC and interpretability. The threshold was selected using out-of-fold training predictions to balance precision and recall. The test set was used for final evaluation.
-
-## GenAI Validation
-
-The GenAI workflow used structured output and validation to check the generated root-cause classification, confidence, summary and recommended action.
-
-Two invalid-input tests in Task 4.3(a) were caught using ValidationError:
-- Confidence exceeding the permitted range.
-- Missing required recommended_action field.
-
-Task 4.3(b), comparing V1 and V2 prompts, remains pending due to API quota limitations.
-
-## Part 4.4 — Reminder Analysis
-
-The crosstab analysis included 10 follow-up notes. In the merged dataset, 5 of 10 appointments had reminder_sent recorded as No.
-
-The reminder analysis is illustrative and based on the available follow-up-note sample.
-
-## API Usage and Limitations
-
-The notebook recorded 18 API calls during the session. AI Studio usage screenshots showed 62 total requests across the projects used during the process.
-
-The workflow experienced 503 server errors and 429 quota errors. Some requests failed because of server availability and quota limitations. An accidental Run All execution also affected the notebook state during development.
-
-Two Gemini projects were used during the troubleshooting process.
+## Model selection
+Logistic regression won the 5-fold cross-validated ROC-AUC on the training set (0.774, versus 0.767 for the tuned random forest, 0.747 for the random forest and 0.678 for the depth-3 tree), and it is also the easiest model to explain. I chose threshold 0.35 from out-of-fold training predictions: compared with 0.5 it gave a higher F1 (0.49 vs 0.35) and much higher recall (0.47 vs 0.25), which matters because a missed warning costs an empty slot while an extra call costs about a minute. The test set was used only once, for the final report.
 
 ## Limitations
+1. The 10 call notes are only an illustration and cannot show the real reasons for no-shows across the clinics.
+2. The cleaning statistics (medians, quartiles and outlier fences) were calculated on all 990 rows before the train/test split, so the test rows slightly influenced the cleaning.
+3. The data are observational, so the link between reminders and fewer no-shows is an association, not proof of a cause.
 
-1. The 10 follow-up notes are illustrative and do not represent the full population of clinic patients.
-2. The data are observational, so associations do not prove causation.
-3. GenAI prompt comparison in Task 4.3(b) remains incomplete due to quota limitations.
-4. GenAI classifications should be reviewed before being used in real clinical operations.
+## Notes on the Part 4 run
+The Gemini free tier returned repeated 503 (high demand) and 429 (quota exceeded) errors, so some requests failed and were re-run later without repairing any reply. The notebook counter for the final session shows [[API_CALLS]] requests; the AI Studio usage page showed 62 total requests in Gemini Project 2 (76 across Default Gemini Project, Gemini Project, and Gemini Project 2) including failed ones. Three Gemini API keys/projects were used across runs. Task 4.3(b), the V1 vs V2 prompt comparison, is pending because of API quota limits.
 
-## Technologies Used
-
-- Python
-- Pandas
-- SQL
-- Scikit-learn
-- Jupyter Notebook
-- Gemini API
-- Pydantic
-
-## Project Files
-
-- `01_ingest_clean.ipynb` — Data cleaning
-- `02_queries.sql` — SQL analysis
-- `03_model.ipynb` — Machine-learning analysis
-- `04_genai.ipynb` — GenAI analysis and validation
-- `notes_analysed.csv` — Analysed follow-up notes
-- `appointments_clean.csv` — Cleaned appointments
-- `clinics_enriched.csv` — Enriched clinic dataset
-- `load_data.sql` — Data loading script
-
-**Project status:** Parts 1, 2 and 3 completed. Part 4 completed partially, with prompt comparison pending due to quota limitations.
+Files: 01_ingest_clean.ipynb, 02_queries.sql, 03_model.ipynb, 04_genai.ipynb, notes_analysed.csv, test_risk_scores.csv, appointments_clean.csv, clinics_enriched.csv, load_data.sql, rejected_rows.json and the data/ folder.
